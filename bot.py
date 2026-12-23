@@ -65,8 +65,15 @@ def api(method, path, body=None):
         data=json.dumps(body).encode() if body is not None else None,
         headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json", "User-Agent": "lentera-steady-equities/1.0"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read())
+    last = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read())
+        except Exception as exc:  # transient disconnects; orders are idempotent by client_order_id
+            last = exc
+            time.sleep(2 * (attempt + 1))
+    raise last
 
 
 def load_state():
